@@ -261,13 +261,15 @@ ffmpeg mutes intervals, video copied untouched. Fully offline. The user
   Still open: Boosty's post title arrives as «Video» (alt_title holds
   the real one); ivi.ru is DRM — never a target; its free videos would
   need pycryptodomex in the runtime.
-- Unreleased since 0.7.3 (put all three in the next CHANGELOG entry):
+- Unreleased since 0.7.3 (put all of it in the next CHANGELOG entry):
   «Video unavailable» is explained as a likely country block
   (2a1d055); English videos get their own pass count — setting
   `english_passes` (0 = as many as the main plan), the «Английские
   видео» combo in the pass-plan box, jobs.english_plan; the card's
   «проход N/M» follows the item's language profile; the History tab
-  no longer freezes for 3.5 s on every visit.
+  no longer freezes for 3.5 s on every visit; a link behind
+  Cloudflare's anti-bot check gets a plain explanation instead of
+  yt-dlp's command-line advice.
 - Qt gotcha (History freeze): a header section in ResizeToContents
   re-measures its whole column after EVERY setItem while the table is
   visible — a fill costs rows². Fill every table inside

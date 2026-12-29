@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import traceback
+from urllib.parse import urlparse
 
 from PySide6.QtCore import QThread, Signal
 
@@ -77,6 +78,14 @@ def humanize_download_error(text: str, url=None, cookies=None) -> str:
     if "--cookies" in text:
         text = _CLI_LOGIN_ADVICE.sub("", text).strip().rstrip(".")
         return text + " — " + _sign_in_hint(url, cookies)
+    if "cloudflare anti-bot" in text.lower():
+        # yt-dlp's advice here is command-line options and a package to
+        # install; none of it can be followed from the app
+        host = (urlparse(url or "").hostname or "").removeprefix("www.")
+        return tr("{} is protected against automatic downloads "
+                  "(Cloudflare), so WordMute cannot get the video from "
+                  "this link. If you have the video as a file, add it with "
+                  "«Add Files».").format(host or tr("this site"))
     if "403" in text and "forbidden" in text.lower():
         return (text + " — " +
                 tr("this usually means yt-dlp needs updating: Models "

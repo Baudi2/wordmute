@@ -398,6 +398,13 @@ RU = {
     "stopped; if it keeps happening, pick a lower quality.":
         "соединение оборвалось посреди загрузки. «Повторить» продолжит с "
         "места обрыва; если повторяется — выберите качество ниже.",
+    "{} is protected against automatic downloads (Cloudflare), so "
+    "WordMute cannot get the video from this link. If you have the video "
+    "as a file, add it with «Add Files».":
+        "{} защищён от автоматических загрузок (Cloudflare), поэтому "
+        "WordMute не может получить видео по этой ссылке. Если видео есть "
+        "у вас файлом, добавьте его кнопкой «Добавить файлы».",
+    "this site": "этот сайт",
     "the channel has blocked this video for your country. Only a VPN "
     "set to another country can download it.":
         "канал закрыл это видео для вашей страны. Скачать его можно "
