@@ -272,6 +272,10 @@ ffmpeg mutes intervals, video copied untouched. Fully offline. The user
   yt-dlp's command-line advice; any video can be removed from the
   queue mid-run («Убрать» in the card menu, «Убрать выбранное») —
   waiting, downloading, in work or finished — and the rest go on.
+- Whisper gets the file-clock WAV as samples (`engine._wav_samples`), not
+  as a path: faster-whisper 1.2.1 breaks on PyAV 19 (`metadata_errors`),
+  and runtime packages are unpinned, so a fresh setup is what breaks
+  first. Before a release, run one real file on a FRESH runtime.
 - The run is tied to QueueItems, never to row numbers: _active_items +
   _current_index (worker index); _current_row / _active_rows /
   _map_row look the row up every time and give None / -1 for a removed

@@ -8,6 +8,11 @@ The first heading below must match `wordmute_app.__version__`
 
 ## 0.7.4 — 2026-12-29
 
+- Whisper works again on installs made since the end of September: every
+  file failed with «open() got an unexpected keyword argument
+  'metadata_errors'», because setup fetched a newer PyAV than
+  faster-whisper supports. Updating the app is enough, the components
+  need no reinstall;
 - any video can be removed from the queue at any moment of a run
   («Убрать» in the card menu, «Убрать выбранное»): waiting, being
   downloaded, being processed or finished. The others carry on, and
