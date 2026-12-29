@@ -376,6 +376,24 @@ def _asr_audio(media):
             os.unlink(wav)
 
 
+def _wav_samples(wav):
+    """The WAV from _asr_audio as the float32 samples Whisper works on.
+    Given a path, faster-whisper 1.2.1 opens it through PyAV with an
+    argument PyAV 19 removed, so on every runtime installed since
+    2026-09-29 each file failed with «open() got an unexpected keyword
+    argument 'metadata_errors'». The WAV is already 16 kHz mono s16:
+    there is nothing left to decode or resample."""
+    import wave
+
+    import numpy as np
+    with wave.open(str(wav), "rb") as f:
+        shape = (f.getframerate(), f.getnchannels(), f.getsampwidth())
+        if shape != (ASR_RATE, 1, 2):
+            raise RuntimeError(f"unexpected ASR audio format: {shape}")
+        pcm = f.readframes(f.getnframes())
+    return np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+
+
 def _transcribe_gigaam_onnx(wav, model_name: str):
     """wav: a file-clock WAV from _asr_audio (onnx-asr reads WAV/numpy)."""
     pipe = _gigaam_onnx_pipeline(model_name)
@@ -443,19 +461,19 @@ def transcribe(media: Path, engine: str, model_name: str, device: str, language:
     with _asr_audio(media) as wav:
         if engine == "whisper":
             model = get_whisper_model(model_name, device)
+            samples = _wav_samples(wav)
             if FAST_MODE and vad:
                 from faster_whisper import BatchedInferencePipeline
                 segments, info = BatchedInferencePipeline(model=model).transcribe(
-                    wav, language=language, word_timestamps=True,
+                    samples, language=language, word_timestamps=True,
                     vad_filter=True, batch_size=8 if device == "cuda" else 4,
                 )
             else:
                 segments, info = model.transcribe(
-                    wav, language=language, word_timestamps=True,
+                    samples, language=language, word_timestamps=True,
                     vad_filter=vad,
                 )
             words = []
-            # segments are a generator: consume them while the WAV exists
             for seg in segments:
                 for w in seg.words or []:
                     words.append({"w": w.word.strip(), "s": round(w.start, 3),

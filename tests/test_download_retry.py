@@ -120,7 +120,7 @@ def test_pump_reports_a_failed_download_before_its_turn():
             raise RuntimeError(TIMEOUT)
         return f"{item.url}.mp4"
 
-    fake = SimpleNamespace(_cancelled=False, _cookies=None,
+    fake = SimpleNamespace(_cancelled=False, _removed=set(), _cookies=None,
                            _download=download,
                            engine_event=SimpleNamespace(
                                emit=lambda e, d: events.append((e, d))))
@@ -139,7 +139,7 @@ def test_pump_stays_quiet_about_cancellation():
 
     events = []
     fake = SimpleNamespace(
-        _cancelled=False, _cookies=None,
+        _cancelled=False, _removed=set(), _cookies=None,
         _download=lambda item, index: (_ for _ in ()).throw(
             downloader.DownloadCancelled()),
         engine_event=SimpleNamespace(emit=lambda e, d: events.append(e)))

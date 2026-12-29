@@ -163,9 +163,9 @@ def test_two_passes_mute_on_the_file_clock(sources, ffmpeg_builds, tmp_path,
         calls = []
 
         class Whisper:
-            def transcribe(self, path, **kw):
-                calls.append(path)
-                heard = bursts(decode(path))
+            def transcribe(self, audio, **kw):
+                calls.append(audio)
+                heard = bursts(audio.tolist())
                 if len(calls) == 1:
                     heard = [h for h in heard if h[2] == "бог"]
                 seg = SimpleNamespace(
@@ -185,7 +185,7 @@ def test_two_passes_mute_on_the_file_clock(sources, ffmpeg_builds, tmp_path,
             wm.set_reporter(None)
         label = f"{name} beep={beep_hz} on {version.split()[2]}"
         assert len(calls) == 2, label
-        assert all(str(c).endswith(".wav") for c in calls), label
+        assert all(hasattr(c, "dtype") for c in calls), label
         assert wm._cache_path(media, "whisper").exists(), label
         _check_output(out, to_file_clock, beep_hz, label)
 

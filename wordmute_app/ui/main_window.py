@@ -47,7 +47,7 @@ from .transcript_tab import TranscriptTab
 from .url_dialog import AddUrlDialog
 from .wordlists_tab import WordListsTab
 from .threads import detach_thread, start_thread, wait_thread
-from .worker import ProcessWorker
+from .worker import REMOVED, ProcessWorker
 
 # data roles on each queue QListWidgetItem. Cards are rebuilt from
 # these after drag-reorders (Qt destroys item widgets on internal
@@ -239,7 +239,7 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
 
         self._worker = None
-        self._active_rows = []  # queue rows of the current run, in order
+        self._active_items = []  # QueueItems of the current run, in order
         self._review_windows = []
         # tray icon: click raises the window; used for the
         # queue-finished notification when the app is in the background
@@ -1000,13 +1000,45 @@ class MainWindow(QMainWindow):
             self._add_files([d])
 
     def _remove_selected(self):
-        if self._worker is not None:
-            return
-        for row in sorted({self.queue.row(i)
-                           for i in self.queue.selectedItems()},
-                          reverse=True):
+        self._remove_items([i.data(ITEM_ROLE)
+                            for i in self.queue.selectedItems()])
+
+    def _remove_items(self, items):
+        """Take videos out of the queue at any time, a run included: the
+        run lets go of these and carries on with the others. Files on
+        disk are never touched."""
+        for item in items:
+            row = self._row_of_item(item)
+            if row < 0:
+                continue
+            index = next((i for i, active in enumerate(self._active_items)
+                          if active is item), None)
+            if (self._worker is not None and index is not None
+                    and self._worker.remove(index)):
+                self._dropped.add(index)
+                if index == self._current_index:
+                    # it stops at the engine's next event; the card is
+                    # gone, so say what the app is still busy with
+                    self._pass_n, self._pass_pct = 1, 0.0
+                    self.status_label.setText(
+                        tr("Stopping {}…").format(
+                            self.queue.item(row).data(TITLE_ROLE)
+                            or item.display_name))
             self.queue.takeItem(row)
         self._update_queue_stack()
+        if self._worker is not None:
+            self._recount_run()
+
+    def _recount_run(self):
+        """Overall progress counts only the videos still in the run."""
+        self._total_files = len(self._active_items) - len(self._dropped)
+        self.progress_bar.setRange(0, max(self._total_files, 1) * 100)
+        if self._total_files:
+            self._update_overall_progress()
+        else:
+            self.progress_bar.setValue(0)
+            self.percent_label.setText("")
+            self.tabs.setTabText(0, tr("Queue"))
 
     def _mirror_selection(self):
         # QSS can't style an item widget from its item's selection state
@@ -1154,8 +1186,7 @@ class MainWindow(QMainWindow):
             deletable and bool(self._files_for_row(row, True)))
         mark_danger(act_del_all)
         menu.addSeparator()
-        act_remove = menu.addAction(tr("Remove"))
-        act_remove.setEnabled(deletable)
+        act_remove = menu.addAction(tr("Remove"))   # mid-run too
         return menu, {"open": act_open, "show": act_show,
                       "review": act_review, "del_src": act_del_src,
                       "del_all": act_del_all, "remove": act_remove,
@@ -1164,6 +1195,7 @@ class MainWindow(QMainWindow):
     def _card_menu(self, row: int, global_pos):
         if row < 0:
             return
+        queue_item = self.queue.item(row).data(ITEM_ROLE)
         menu, acts = self._build_card_menu(row)
         act_open, act_show = acts["open"], acts["show"]
         act_review = acts["review"]
@@ -1183,8 +1215,7 @@ class MainWindow(QMainWindow):
         elif chosen is act_del_all:
             self._delete_row_files(row, include_output=True)
         elif chosen is act_remove:
-            self.queue.takeItem(row)
-            self._update_queue_stack()
+            self._remove_items([queue_item])
 
     def _set_item_lang(self, row: int, profile: str):
         list_item = self.queue.item(row)
@@ -1339,7 +1370,8 @@ class MainWindow(QMainWindow):
     def _reset_run_state(self, total: int):
         self._done_files = 0
         self._total_files = total
-        self._current_row = None
+        self._current_index = None  # worker index of the item in work
+        self._dropped = set()       # worker indexes removed mid-run
         self._pass_n = 1
         self._pass_total = 1
         self._pass_totals = {}      # language profile -> pass count
@@ -1483,8 +1515,8 @@ class MainWindow(QMainWindow):
         self.add_button.setEnabled(not running)
         self.add_folder_button.setEnabled(not running)
         self.add_url_button.setEnabled(not running)
-        self.remove_button.setEnabled(not running)
-        # reordering mid-run would desync the worker's row mapping
+        # removing works mid-run (_remove_items); reordering does not:
+        # the worker keeps the order it was started with
         self.queue.setProperty("reorder_enabled", not running)
         # settings tab stays enabled: options are captured at Start, so
         # edits only affect the next run
@@ -1563,6 +1595,8 @@ class MainWindow(QMainWindow):
             self._apply_status(self._map_row(data.get("row", 0)),
                                tr("download failed: {}").format(
                                    data["message"]), state="err")
+        elif self._current_index in self._dropped:
+            return      # last events of an item that left the queue
         elif event == "review_saved":
             if self._current_row is not None:
                 self.queue.item(self._current_row).setData(
@@ -1687,16 +1721,40 @@ class MainWindow(QMainWindow):
             .format(fmt_hms(processed)))
         self._update_overall_progress()
 
+    @property
+    def _active_rows(self) -> list:
+        """Queue rows of the current run, in run order."""
+        return [self._row_of_item(item) for item in self._active_items]
+
+    @_active_rows.setter
+    def _active_rows(self, rows):
+        self._active_items = [self.queue.item(r).data(ITEM_ROLE)
+                              for r in rows]
+
+    @property
+    def _current_row(self):
+        """Queue row of the item in work, None when there is none (or it
+        was removed). Looked up every time: rows shift when a video above
+        is removed, and a remembered number then painted the progress on
+        the neighbour's card."""
+        if self._current_index is None:
+            return None
+        row = self._map_row(self._current_index)
+        return row if row >= 0 else None
+
     def _map_row(self, index: int) -> int:
         """Worker indexes count only the items of this run; map them to
-        actual queue rows (done rows are skipped by Start)."""
-        if 0 <= index < len(self._active_rows):
-            return self._active_rows[index]
+        actual queue rows (done rows are skipped by Start). -1: the item
+        was removed from the queue."""
+        if 0 <= index < len(self._active_items):
+            return self._row_of_item(self._active_items[index])
         return index
 
     def _on_file_started(self, row: int, name: str):
+        self._current_index = row
+        if row in self._dropped:
+            return      # removed while this signal was on its way
         row = self._map_row(row)
-        self._current_row = row
         self._pass_n = 1
         self._pass_pct = 0.0
         self._asr_wall_start = None
@@ -1710,6 +1768,12 @@ class MainWindow(QMainWindow):
         self._append_log(f"\n=== {name} ===")
 
     def _on_file_finished(self, row: int, ok: bool, error: str):
+        if error == REMOVED:
+            return      # card and progress were settled on removal
+        if row in self._dropped:
+            # it was finished before the removal reached the worker
+            self._dropped.discard(row)
+            self._recount_run()
         row = self._map_row(row)
         self._done_files += 1
         self._pass_pct = 0.0
@@ -1731,7 +1795,7 @@ class MainWindow(QMainWindow):
             card.set_actions(review=ok and has_review,
                              open_=ok and has_out,
                              retry=not ok and error != "cancelled")
-        if ok and self.isActiveWindow():
+        if ok and card and self.isActiveWindow():
             from .toasts import show_toast
             item = self.queue.item(row)
             title = (item.data(TITLE_ROLE) if item else "") or ""
@@ -1744,6 +1808,9 @@ class MainWindow(QMainWindow):
     def _on_all_finished(self, done: int, total: int):
         self._worker = None
         self._set_running(False)
+        if not total:       # every video of the run was removed
+            self.status_label.setText(tr("Ready."))
+            return
         summary = tr("Finished: {}/{} file(s) ok.").format(done, total)
         self.status_label.setText(summary)
         self._append_log("\n" + summary)

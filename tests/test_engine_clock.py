@@ -31,6 +31,8 @@ def stub_audio(monkeypatch):
         yield "x.wav"
 
     monkeypatch.setattr(wm, "_asr_audio", fake)
+    # whisper gets the samples of that WAV (tests/test_whisper_samples.py)
+    monkeypatch.setattr(wm, "_wav_samples", lambda wav: wav)
     return extracted
 
 

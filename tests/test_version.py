@@ -27,3 +27,20 @@ def test_installer_script_has_no_version_fallback():
     iss = (ROOT / "packaging" / "installer.iss").read_text(encoding="utf-8")
     assert "#error" in iss
     assert '#define MyAppVersion "' not in iss
+
+
+def test_the_window_shows_the_installed_version(qapp):
+    """At the bottom of the sidebar, on every page, whole."""
+    from wordmute_app import __version__
+    from wordmute_app.ui.sidebar import SidebarNav
+
+    nav = SidebarNav()
+    nav.resize(900, 600)
+    nav.show()
+    qapp.processEvents()
+    label = nav.version_label
+    assert label.text() == f"WordMute {__version__}"
+    assert label.isVisible()
+    assert label.sizeHint().width() <= label.width()
+    assert label.geometry().top() >= nav.nav.geometry().bottom()
+    nav.close()

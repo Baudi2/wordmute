@@ -6,6 +6,27 @@ the in-app check («Модели → Проверить обновления») 
 The first heading below must match `wordmute_app.__version__`
 (tests/test_version.py enforces it).
 
+## 0.7.4 — 2026-12-29
+
+- Whisper works again on installs made since the end of September: every
+  file failed with «open() got an unexpected keyword argument
+  'metadata_errors'», because setup fetched a newer PyAV than
+  faster-whisper supports. Updating the app is enough, the components
+  need no reinstall;
+- any video can be removed from the queue at any moment of a run
+  («Убрать» in the card menu, «Убрать выбранное»): waiting, being
+  downloaded, being processed or finished. The others carry on, and
+  files on disk are never touched;
+- the installed version is shown at the bottom of the sidebar;
+- a link to a site behind Cloudflare's anti-bot check now says so in
+  plain words and suggests adding the video as a file, instead of
+  quoting yt-dlp's command-line advice;
+- «Video unavailable» is explained as a likely country block;
+- English videos get a pass count of their own («Английские видео» next
+  to the pass plan), and «проход N/M» on a card follows the video's
+  language;
+- the History tab no longer freezes for 3.5 seconds on every visit.
+
 ## 0.7.3 — 2026-10-27
 
 Three things a week of real use turned up:

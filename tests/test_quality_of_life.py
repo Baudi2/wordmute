@@ -823,6 +823,7 @@ def _stub_asr_audio(monkeypatch, engine):
         yield "x.wav"
 
     monkeypatch.setattr(engine, "_asr_audio", fake)
+    monkeypatch.setattr(engine, "_wav_samples", lambda wav: wav)
 
 
 def test_gigaam_backend_routing(tmp_path, monkeypatch):

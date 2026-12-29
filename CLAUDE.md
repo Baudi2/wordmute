@@ -261,13 +261,26 @@ ffmpeg mutes intervals, video copied untouched. Fully offline. The user
   Still open: Boosty's post title arrives as «Video» (alt_title holds
   the real one); ivi.ru is DRM — never a target; its free videos would
   need pycryptodomex in the runtime.
-- Unreleased since 0.7.3 (put all three in the next CHANGELOG entry):
+- Not released yet, all of it is in the 0.7.4 CHANGELOG entry:
   «Video unavailable» is explained as a likely country block
   (2a1d055); English videos get their own pass count — setting
   `english_passes` (0 = as many as the main plan), the «Английские
   видео» combo in the pass-plan box, jobs.english_plan; the card's
   «проход N/M» follows the item's language profile; the History tab
-  no longer freezes for 3.5 s on every visit.
+  no longer freezes for 3.5 s on every visit; a link behind
+  Cloudflare's anti-bot check gets a plain explanation instead of
+  yt-dlp's command-line advice; any video can be removed from the
+  queue mid-run («Убрать» in the card menu, «Убрать выбранное») —
+  waiting, downloading, in work or finished — and the rest go on.
+- Whisper gets the file-clock WAV as samples (`engine._wav_samples`), not
+  as a path: faster-whisper 1.2.1 breaks on PyAV 19 (`metadata_errors`),
+  and runtime packages are unpinned, so a fresh setup is what breaks
+  first. Before a release, run one real file on a FRESH runtime.
+- The run is tied to QueueItems, never to row numbers: _active_items +
+  _current_index (worker index); _current_row / _active_rows /
+  _map_row look the row up every time and give None / -1 for a removed
+  item. ProcessWorker.remove(index) drops one item, file_finished then
+  says REMOVED. Reordering stays disabled mid-run.
 - Qt gotcha (History freeze): a header section in ResizeToContents
   re-measures its whole column after EVERY setItem while the table is
   visible — a fill costs rows². Fill every table inside
