@@ -7,12 +7,15 @@ currentIndex / setCurrentWidget / widget / currentChanged."""
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QLabel,
     QListWidget,
     QListWidgetItem,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
+
+from .. import __version__
 
 
 class SidebarNav(QWidget):
@@ -35,6 +38,13 @@ class SidebarNav(QWidget):
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav.currentRowChanged.connect(self._on_row_changed)
         side_layout.addWidget(self.nav)
+        # the installed version, on every page: the first thing asked in
+        # any bug report. The left margin lines it up with the icons
+        # above; «muted» colors both themes.
+        self.version_label = QLabel(f"WordMute {__version__}")
+        self.version_label.setProperty("muted", True)
+        self.version_label.setContentsMargins(24, 4, 8, 4)
+        side_layout.addWidget(self.version_label)
         layout.addWidget(side)
 
         self.stack = QStackedWidget()

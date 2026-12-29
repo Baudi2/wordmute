@@ -17,6 +17,7 @@ The first heading below must match `wordmute_app.__version__`
   («Убрать» in the card menu, «Убрать выбранное»): waiting, being
   downloaded, being processed or finished. The others carry on, and
   files on disk are never touched;
+- the installed version is shown at the bottom of the sidebar;
 - a link to a site behind Cloudflare's anti-bot check now says so in
   plain words and suggests adding the video as a file, instead of
   quoting yt-dlp's command-line advice;
