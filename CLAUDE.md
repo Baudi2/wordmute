@@ -269,7 +269,14 @@ ffmpeg mutes intervals, video copied untouched. Fully offline. The user
   «проход N/M» follows the item's language profile; the History tab
   no longer freezes for 3.5 s on every visit; a link behind
   Cloudflare's anti-bot check gets a plain explanation instead of
-  yt-dlp's command-line advice.
+  yt-dlp's command-line advice; any video can be removed from the
+  queue mid-run («Убрать» in the card menu, «Убрать выбранное») —
+  waiting, downloading, in work or finished — and the rest go on.
+- The run is tied to QueueItems, never to row numbers: _active_items +
+  _current_index (worker index); _current_row / _active_rows /
+  _map_row look the row up every time and give None / -1 for a removed
+  item. ProcessWorker.remove(index) drops one item, file_finished then
+  says REMOVED. Reordering stays disabled mid-run.
 - Qt gotcha (History freeze): a header section in ResizeToContents
   re-measures its whole column after EVERY setItem while the table is
   visible — a fill costs rows². Fill every table inside

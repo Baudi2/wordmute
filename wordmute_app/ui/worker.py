@@ -28,6 +28,9 @@ class JobCancelled(Exception):
     pass
 
 
+# file_finished's message for an item taken out of the queue mid-run
+REMOVED = "removed"
+
 
 # yt-dlp's login advice is for its command line («Use
 # --cookies-from-browser or --cookies … See https://… for how to
@@ -130,13 +133,17 @@ class _DownloadPump(threading.Thread):
 
     def wait_for(self, index):
         """Block until item `index` finished downloading; returns
-        (path, error) — exactly one of the two is set."""
-        self._done[index].wait()
+        (path, error) — exactly one of the two is set. An item removed
+        from the queue is let go at once: its download may sit in a
+        stalled connection, and the next video must not wait for it."""
+        while not self._done[index].wait(0.2):
+            if index in self._worker._removed:
+                raise JobCancelled()
         return self._results[index]
 
     def run(self):
         for index, item in self._jobs:
-            if self._worker._cancelled:
+            if self._worker._cancelled or index in self._worker._removed:
                 self._results[index] = (None, JobCancelled())
             else:
                 try:
@@ -144,8 +151,10 @@ class _DownloadPump(threading.Thread):
                     self._results[index] = (path, None)
                 except BaseException as exc:
                     self._results[index] = (None, exc)
-                    if not isinstance(exc, (JobCancelled,
-                                            downloader.DownloadCancelled)):
+                    if (index not in self._worker._removed
+                            and not isinstance(exc, (
+                                JobCancelled,
+                                downloader.DownloadCancelled))):
                         # say so on the card NOW: the main loop reaches
                         # this item only after the ones before it are
                         # processed, and «загрузка…» with no progress
@@ -181,6 +190,9 @@ class ProcessWorker(QThread):
         self._download_dir = download_dir
         self._cookies = cookies
         self._cancelled = False
+        self._removed = set()   # item indexes taken out of the queue
+        self._finished = set()  # item indexes that have their verdict
+        self._skipped = 0       # removed items that ended unprocessed
         self._records = []      # muted intervals of the current item
         self._cur_pass = 1
         self._cur_engine = plan[0][0] if plan else "whisper"
@@ -196,8 +208,20 @@ class ProcessWorker(QThread):
         # running ffmpeg mux finishes first.
         self._cancelled = True
 
+    def remove(self, index: int) -> bool:
+        """Drop ONE item from the run, the rest go on. A waiting item is
+        skipped; the one being downloaded or processed stops at the same
+        points cancel() does. False: it is finished already."""
+        if index in self._finished:
+            return False
+        self._removed.add(index)
+        return True
+
+    def _stopped(self, index) -> bool:
+        return self._cancelled or index in self._removed
+
     def _report(self, event: str, data: dict):
-        if self._cancelled:
+        if self._stopped(self._cur_index):
             raise JobCancelled()
         if event == "pass_start":
             self._cur_pass = data["n"]
@@ -270,7 +294,7 @@ class ProcessWorker(QThread):
                 "eta": d.get("eta"),
                 "row": index,
             }),
-            cancelled=lambda: self._cancelled,
+            cancelled=lambda: self._stopped(index),
             retry=lambda attempt, attempts, wait, exc: self.engine_event.emit(
                 "download_retry", {"row": index, "attempt": attempt,
                                    "attempts": attempts, "wait": wait}),
@@ -310,6 +334,11 @@ class ProcessWorker(QThread):
             pass  # history must never break processing
 
     def _finish(self, index: int, ok: bool, message: str):
+        # removed in its last moment, after the result was written: that
+        # result is real, so «ok» stands
+        if not ok and index in self._removed:
+            message = REMOVED
+            self._skipped += 1
         self._finished.add(index)
         self.file_finished.emit(index, ok, message)
 
@@ -345,7 +374,6 @@ class ProcessWorker(QThread):
         engine.set_reporter(reporter)
         done = 0
         total = len(self._items)
-        self._finished = set()
         used_outputs = set()
         pump = None
         try:
@@ -367,7 +395,7 @@ class ProcessWorker(QThread):
             if pump is not None:
                 pump.start()
             for i, item in enumerate(self._items):
-                if self._cancelled:
+                if self._stopped(i):
                     self._finish(i, False, "cancelled")
                     continue
                 self.file_started.emit(i, item.display_name)
@@ -401,12 +429,15 @@ class ProcessWorker(QThread):
                     out = self._output_path(path, total, used_outputs)
                     engine.process_file(path, out, wordlist,
                                         options, plan)
-                except (JobCancelled, downloader.DownloadCancelled):
-                    self._log_history(item, "cancelled", "", source=path,
-                                      dl_bytes=dl_bytes,
-                                      stages=self._finish_timing(i, item_t0))
-                    self._finish(i, False, "cancelled")
                 except Exception as exc:
+                    if (i in self._removed or isinstance(exc, (
+                            JobCancelled, downloader.DownloadCancelled))):
+                        self._log_history(
+                            item, "cancelled", "", source=path,
+                            dl_bytes=dl_bytes,
+                            stages=self._finish_timing(i, item_t0))
+                        self._finish(i, False, "cancelled")
+                        continue
                     message = humanize_download_error(
                         str(exc), url=item.url, cookies=self._cookies)
                     self._log_history(item, "error", message, source=path,
@@ -453,4 +484,4 @@ class ProcessWorker(QThread):
                 pump.join()
             if engine._reporter is reporter:   # still ours: hand back
                 engine.set_reporter(prev)
-            self.all_finished.emit(done, total)
+            self.all_finished.emit(done, total - self._skipped)

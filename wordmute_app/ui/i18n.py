@@ -405,6 +405,7 @@ RU = {
         "WordMute не может получить видео по этой ссылке. Если видео есть "
         "у вас файлом, добавьте его кнопкой «Добавить файлы».",
     "this site": "этот сайт",
+    "Stopping {}…": "Останавливаю: {}…",
     "the channel has blocked this video for your country. Only a VPN "
     "set to another country can download it.":
         "канал закрыл это видео для вашей страны. Скачать его можно "
