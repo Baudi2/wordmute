@@ -261,7 +261,7 @@ ffmpeg mutes intervals, video copied untouched. Fully offline. The user
   Still open: Boosty's post title arrives as «Video» (alt_title holds
   the real one); ivi.ru is DRM — never a target; its free videos would
   need pycryptodomex in the runtime.
-- Unreleased since 0.7.3 (put all of it in the next CHANGELOG entry):
+- Not released yet, all of it is in the 0.7.4 CHANGELOG entry:
   «Video unavailable» is explained as a likely country block
   (2a1d055); English videos get their own pass count — setting
   `english_passes` (0 = as many as the main plan), the «Английские
