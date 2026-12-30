@@ -84,6 +84,15 @@ auto-"optimize" or collapse entries. Some common-word collisions are
 by design (обожаю, чудом, верю…). The editor runs tidy
 (lowercase, ё→е, dedupe, sort) on every save.
 
+To ship new words, edit `wordmute_app/resources/words_*.txt` (tidy form).
+On the first start after an update `config.ensure_user_wordlists` adds
+the entries the user was never offered to their own list. It only adds:
+the user's words stay, entries they deleted do not come back, and an
+entry dropped from the template stays with those who have it. What a
+user was offered is recorded in `%APPDATA%\WordMute\wordlists\shipped`;
+releases up to 0.7.4 kept no record, `resources/wordlists_0.7.4` (never
+edit it) stands in for it.
+
 ## Packaging (slim build)
 
 `powershell -File packaging\build.ps1` produces `dist\WordMute\` and,

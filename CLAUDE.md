@@ -261,7 +261,7 @@ ffmpeg mutes intervals, video copied untouched. Fully offline. The user
   Still open: Boosty's post title arrives as «Video» (alt_title holds
   the real one); ivi.ru is DRM — never a target; its free videos would
   need pycryptodomex in the runtime.
-- Not released yet, all of it is in the 0.7.4 CHANGELOG entry:
+- v0.7.4 SHIPPED 2026-12-29 (PR #2):
   «Video unavailable» is explained as a likely country block
   (2a1d055); English videos get their own pass count — setting
   `english_passes` (0 = as many as the main plan), the «Английские
@@ -272,6 +272,12 @@ ffmpeg mutes intervals, video copied untouched. Fully offline. The user
   yt-dlp's command-line advice; any video can be removed from the
   queue mid-run («Убрать» in the card menu, «Убрать выбранное») —
   waiting, downloading, in work or finished — and the rest go on.
+- v0.7.5: bigger shipped word lists, and an update adds new template
+  entries to the user's own list (config._add_new_entries). It only
+  adds: user words stay, deleted entries do not come back,
+  `wordlists\shipped` in the data dir records what was offered.
+  resources/wordlists_0.7.4 is the frozen record for installs up to
+  0.7.4: never edit it. New words go into resources/words_*.txt.
 - Whisper gets the file-clock WAV as samples (`engine._wav_samples`), not
   as a path: faster-whisper 1.2.1 breaks on PyAV 19 (`metadata_errors`),
   and runtime packages are unpinned, so a fresh setup is what breaks

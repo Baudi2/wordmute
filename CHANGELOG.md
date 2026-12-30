@@ -6,6 +6,17 @@ the in-app check («Модели → Проверить обновления») 
 The first heading below must match `wordmute_app.__version__`
 (tests/test_version.py enforces it).
 
+## 0.7.5 — 2026-12-30
+
+- the shipped word lists have grown: 5598 Russian entries (was 4559) and
+  1930 English ones (was 555);
+- an update now brings new shipped entries into your own lists. Until
+  now the lists were copied once, on the first start, and updates never
+  reached them. It only adds: your own words stay, entries you deleted
+  do not come back, and a list that holds only your words is left alone;
+- «лады» is no longer in the shipped Russian list. Existing lists keep
+  it, delete it in «Списки слов» if you do not need it.
+
 ## 0.7.4 — 2026-12-29
 
 - Whisper works again on installs made since the end of September: every
