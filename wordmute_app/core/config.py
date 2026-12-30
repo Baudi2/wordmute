@@ -1,8 +1,9 @@
 """App data directory, settings persistence, first-run word list setup.
 
 Word list templates ship read-only inside the app; on first run they are
-copied into the user's data dir and only those copies are ever edited,
-so reinstalls/updates never clobber user customizations.
+copied into the user's data dir and only those copies are ever edited.
+An update brings the entries that are new in the templates into those
+copies; it never removes or rewrites an entry (see _add_new_entries).
 """
 
 import json
@@ -18,6 +19,11 @@ WORDLIST_TEMPLATES = {
     "russian": "words_russian.txt",
     "english": "words_english.txt",
 }
+
+# Every release up to 0.7.4 shipped these same two lists and kept no
+# record of it, so for those installs they stand in for the record.
+# Frozen: never edit the files in that folder.
+FIRST_TEMPLATES_DIR = "wordlists_0.7.4"
 
 DEFAULT_SETTINGS = {
     "device": "cuda",
@@ -87,15 +93,66 @@ def wordlists_dir() -> Path:
 
 def ensure_user_wordlists() -> dict:
     """Copy shipped templates into the user's data dir if not already
-    there. Never overwrites existing (possibly user-edited) lists.
+    there; bring the entries an update added into lists that are.
     Returns {list_key: Path}."""
     out = {}
     for key, name in WORDLIST_TEMPLATES.items():
         dst = wordlists_dir() / name
-        if not dst.exists():
-            copyfile(resources_dir() / name, dst)
+        try:
+            if dst.exists():
+                _add_new_entries(name, dst)
+            else:
+                copyfile(resources_dir() / name, dst)
+                _remember_offered(name, _entries(resources_dir() / name))
+        except (OSError, ValueError):
+            # a locked file or one saved in another encoding: leave the
+            # user's list exactly as it is, the next start tries again
+            if not dst.exists():
+                raise
         out[key] = dst
     return out
+
+
+def _entries(path: Path) -> set:
+    from ..engine.wordlist_tidy import tidy_lines
+    return set(tidy_lines(path.read_text(encoding="utf-8").splitlines()))
+
+
+def _offered_path(name: str) -> Path:
+    return wordlists_dir() / "shipped" / name
+
+
+def _remember_offered(name: str, entries: set) -> None:
+    path = _offered_path(name)
+    path.parent.mkdir(exist_ok=True)
+    write_text_atomic(path, "\n".join(sorted(entries)) + "\n")
+
+
+def _add_new_entries(name: str, dst: Path) -> None:
+    """Add to the user's list what the shipped template has gained since
+    this user last got it. Only ever adds: the user's own entries stay,
+    and an entry they deleted was already offered, so it does not come
+    back. A list with nothing of ours left in it is the user's own and
+    is not touched."""
+    from ..engine.wordlist_tidy import tidy_lines
+    template = _entries(resources_dir() / name)
+    record = _offered_path(name)
+    offered = _entries(record if record.exists()
+                       else resources_dir() / FIRST_TEMPLATES_DIR / name)
+    if record.exists() and template <= offered:
+        return
+    lines = dst.read_text(encoding="utf-8").splitlines()
+    mine = set(tidy_lines(lines))
+    new = sorted(template - offered - mine)
+    if new and mine & offered:
+        # a list saved by the editor is sorted and stays sorted; one
+        # edited by hand keeps its order, new entries go to the end
+        merged = lines + new
+        if lines == tidy_lines(lines):
+            merged = tidy_lines(merged)
+        write_text_atomic(dst, "\n".join(merged) + "\n")
+    # after the list: a crash in between only repeats the step above
+    _remember_offered(name, offered | template)
 
 
 def hf_token_path() -> Path:
